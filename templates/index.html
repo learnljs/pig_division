@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pig & Person Auto Annotator</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 3rem 0;
+            margin-bottom: 2rem;
+        }
+        .upload-area {
+            border: 2px dashed #667eea;
+            border-radius: 10px;
+            padding: 3rem;
+            text-align: center;
+            background-color: white;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        .upload-area:hover {
+            background-color: #f8f9ff;
+            border-color: #764ba2;
+        }
+        .upload-area.dragover {
+            background-color: #e9ecef;
+            border-color: #495057;
+        }
+        .result-card {
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 1rem;
+            overflow: hidden;
+        }
+        .image-container {
+            position: relative;
+            overflow: hidden;
+            border-radius: 5px;
+            margin-bottom: 1rem;
+        }
+        .image-container img {
+            width: 100%;
+            height: auto;
+            transition: transform 0.3s;
+        }
+        .image-container:hover img {
+            transform: scale(1.02);
+        }
+        .stats-badge {
+            font-size: 0.9rem;
+            margin-right: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+        .annotation-item {
+            padding: 0.5rem;
+            border-left: 4px solid #667eea;
+            margin-bottom: 0.5rem;
+            background-color: white;
+            border-radius: 0 5px 5px 0;
+        }
+        .annotation-item.pig {
+            border-left-color: #dc3545;
+        }
+        .annotation-item.person {
+            border-left-color: #28a745;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 2rem;
+        }
+        .loading.active {
+            display: block;
+        }
+        .progress {
+            height: 20px;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <h1><i class="fas fa-robot"></i> Pig & Person Auto Annotator</h1>
+            <p class="lead">Upload images to automatically detect and annotate pigs and persons using AI</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Upload Section -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h4 class="card-title"><i class="fas fa-upload"></i> Upload Images</h4>
+
+                        <div id="uploadArea" class="upload-area">
+                            <i class="fas fa-cloud-upload-alt fa-3x mb-3 text-primary"></i>
+                            <h5>Drag & Drop Images Here</h5>
+                            <p class="text-muted">or click to browse (PNG, JPG, JPEG)</p>
+                            <input type="file" id="fileInput" multiple accept="image/*" style="display: none;">
+                            <button class="btn btn-primary mt-3" onclick="document.getElementById('fileInput').click()">
+                                <i class="fas fa-folder-open"></i> Select Files
+                            </button>
+                        </div>
+
+                        <div class="row mt-3">
+                            <div class="col-md-6">
+                                <button class="btn btn-success w-100" onclick="uploadFiles()" id="uploadBtn">
+                                    <i class="fas fa-paper-plane"></i> Upload & Annotate
+                                </button>
+                            </div>
+                            <div class="col-md-6">
+                                <button class="btn btn-outline-secondary w-100" onclick="clearUploads()">
+                                    <i class="fas fa-trash"></i> Clear All
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="loading" id="loading">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2">Processing image... This may take a moment.</p>
+                            <div class="progress">
+                                <div class="progress-bar progress-bar-striped progress-bar-animated"
+                                     id="progressBar"
+                                     style="width: 0%"
+                                     role="progressbar"
+                                     aria-valuenow="0"
+                                     aria-valuemin="0"
+                                     aria-valuemax="100">
+                                    <span id="progressText">0%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h4 class="card-title"><i class="fas fa-chart-bar"></i> Results</h4>
+                        <div id="resultsContainer"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+
+    <script>
+        let selectedFiles = [];
+
+        // Drag and drop functionality
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        function handleFiles(files) {
+            selectedFiles = Array.from(files);
+            updateFileList();
+        }
+
+        function updateFileList() {
+            const container = document.getElementById('resultsContainer');
+            if (selectedFiles.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-muted py-5">
+                        <i class="fas fa-images fa-3x mb-3"></i>
+                        <p>No images uploaded yet. Upload some images to see results.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = `
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i> ${selectedFiles.length} image(s) ready for annotation
+                </div>
+            `;
+
+            selectedFiles.forEach((file, index) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const imgElement = document.getElementById(`preview-${index}`);
+                    if (imgElement) {
+                        imgElement.src = e.target.result;
+                    }
+                };
+                reader.readAsDataURL(file);
+
+                html += `
+                    <div class="result-card">
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-3">
+                                    <div class="image-container">
+                                        <img id="preview-${index}" src="" alt="Preview" class="img-thumbnail">
+                                    </div>
+                                </div>
+                                <div class="col-md-9">
+                                    <h6>${file.name}</h6>
+                                    <p class="text-muted">Size: ${(file.size / 1024).toFixed(2)} KB</p>
+                                    <div class="badge bg-secondary">Pending</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function uploadFiles() {
+            if (selectedFiles.length === 0) {
+                alert('Please select files first!');
+                return;
+            }
+
+            const loading = document.getElementById('loading');
+            const uploadBtn = document.getElementById('uploadBtn');
+            const progressBar = document.getElementById('progressBar');
+            const progressText = document.getElementById('progressText');
+
+            loading.classList.add('active');
+            uploadBtn.disabled = true;
+
+            // 初始化进度条
+            let progress = 0;
+            progressBar.style.width = '0%';
+            progressBar.setAttribute('aria-valuenow', '0');
+            progressText.textContent = '0%';
+
+            // 模拟进度更新
+            const progressInterval = setInterval(() => {
+                progress += Math.random() * 10; // 随机增加进度，最多10%
+                if (progress > 90) progress = 90; // 最高到90%，等待实际完成
+                progressBar.style.width = `${progress}%`;
+                progressBar.setAttribute('aria-valuenow', `${progress}`);
+                progressText.textContent = `${Math.round(progress)}%`;
+            }, 500);
+
+            const formData = new FormData();
+            selectedFiles.forEach(file => {
+                formData.append('files[]', file);
+            });
+
+            axios.post('/batch_upload', formData, {
+                headers: {
+                    'Content-Type': 'multipart/form-data'
+                }
+            })
+            .then(response => {
+                // 完成时设置为100%
+                clearInterval(progressInterval);
+                progressBar.style.width = '100%';
+                progressBar.setAttribute('aria-valuenow', '100');
+                progressText.textContent = '100%';
+
+                displayResults(response.data.results);
+            })
+            .catch(error => {
+                clearInterval(progressInterval);
+                alert('Error: ' + error.response?.data?.error || error.message);
+            })
+            .finally(() => {
+                setTimeout(() => {
+                    loading.classList.remove('active');
+                    uploadBtn.disabled = false;
+                }, 500);
+            });
+        }
+
+        function displayResults(results) {
+            let html = `
+                <div class="alert alert-success">
+                    <i class="fas fa-check-circle"></i> Processed ${results.length} image(s)
+                </div>
+            `;
+
+            results.forEach(result => {
+                if (result.error) {
+                    html += `
+                        <div class="result-card">
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-12">
+                                        <h6 class="text-danger"><i class="fas fa-exclamation-triangle"></i> ${result.filename}</h6>
+                                        <p class="text-danger">Error: ${result.error}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    html += `
+                        <div class="result-card">
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <div class="image-container">
+                                            <img src="${result.original}" alt="Original" class="img-thumbnail">
+                                            <div class="text-center mt-2">
+                                                <small class="text-muted">Original</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="image-container">
+                                            <img src="${result.annotated}" alt="Annotated" class="img-thumbnail">
+                                            <div class="text-center mt-2">
+                                                <small class="text-muted">Annotated</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <h6>${result.filename}</h6>
+                                        <div class="mt-3">
+                                            <span class="badge bg-primary stats-badge">
+                                                <i class="fas fa-object-group"></i> ${result.objects} objects
+                                            </span>
+                                            <span class="badge bg-success stats-badge">
+                                                <i class="fas fa-check"></i> Completed
+                                            </span>
+                                        </div>
+                                        <div class="mt-3">
+                                            <button class="btn btn-sm btn-outline-primary" onclick="downloadImage('${result.annotated}')">
+                                                <i class="fas fa-download"></i> Download
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-info" onclick="viewDetails('${result.annotated}')">
+                                                <i class="fas fa-info-circle"></i> Details
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+
+            document.getElementById('resultsContainer').innerHTML = html;
+        }
+
+        function downloadImage(url) {
+            window.open(url, '_blank');
+        }
+
+        function viewDetails(imageUrl) {
+            // In a real implementation, you might want to show a modal with detailed annotations
+            window.open(imageUrl, '_blank');
+        }
+
+        function clearUploads() {
+            selectedFiles = [];
+            updateFileList();
+            document.getElementById('fileInput').value = '';
+        }
+
+        // Initialize
+        updateFileList();
+    </script>
+</body>
+</html>
