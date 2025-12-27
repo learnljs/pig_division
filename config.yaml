@@ -1,30 +1,14 @@
-# Ä£ĞÍÅäÖÃ
-model:
-  name: "fasterrcnn_resnet50_fpn"
-  num_classes: 3  # background, pig, person
-  pretrained: true
-  min_size: 800
-  max_size: 1333
+ï»¿# å®ä¾‹åˆ†å‰²è®­ç»ƒé…ç½®
+# æ•°æ®é›†æ ¹ç›®å½•ï¼ˆåŒ…å« train/valid/testï¼Œä¸”æ¯ä¸ªç›®å½•å†…æœ‰ _annotations.coco.jsonï¼‰
+data_root: H:/æš‚å­˜æ–‡ä»¶ï¼ˆä¸‹è½½æ–‡ä»¶ï¼‰/å®éªŒ/PIG.v1i.coco-segmentation
 
-# Êı¾İÅäÖÃ
-data:
-  classes: ["background", "pig", "person"]
-  root_dir: "D:/study/´óÈıÉÏ/Éî¶ÈÑ§Ï°/PIG.v1i.coco-segmentation"
-  train_dir: "train"
-  valid_dir: "valid"
-  test_dir: "test"
+# è®­ç»ƒå‚æ•°
+model: yolo11n-seg.pt
+epochs: 5
+imgsz: 416
+batch: 8
+patience: 2
 
-# ÑµÁ·ÅäÖÃ
-training:
-  batch_size: 4
-  num_epochs: 10
-  learning_rate: 0.005
-  momentum: 0.9
-  weight_decay: 0.0005
-  step_size: 3
-  gamma: 0.1
-
-# ÍÆÀíÅäÖÃ
-inference:
-  confidence_threshold: 0.5
-  iou_threshold: 0.5
+device: null        # 0 è¡¨ç¤º GPUï¼Œcpu è¡¨ç¤º CPUï¼Œç•™ç©ºè‡ªåŠ¨é€‰æ‹©
+project: runs/segment
+name: pig-person-seg
